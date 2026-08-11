@@ -71,7 +71,7 @@ On success (`status == 0`) the payload echoes the sent data for write commands.
 |-----|-----------|---------|-------------|
 | `0x02` | write | 1 byte | Set polling rate. Codes: `0x08`=125 Hz, `0x04`=250 Hz, `0x02`=500 Hz, `0x01`=1000 Hz (all verified live). `0x10`=2000 Hz and `0x20`=4000 Hz are NOT supported: the device acknowledges them (status 0/3) but the actual polling rate does not change - only the rates in the software's list work. |
 | `0x03` | write | 0x1b (27) bytes | Set DPI stages - see below. |
-| `0x07` | write | 4 bytes | Set wireless params: `[0]`=sleep time in minutes, `[1]`=wakeup mode, `[2]`=light-off-when-moving, `[3]`=debounce. Verified live: the device sleeps after the configured idle time and wakes on movement. |
+| `0x07` | write | 4 bytes | Set wireless params: `[0]`=sleep time in minutes, `[1]`=wake from movement (0/1, UI checkbox), `[2]`=light-off-when-moving, `[3]`=debounce (ms). Verified live: the device sleeps after the configured idle time and wakes on movement. |
 | `0x0f` | write | 1 byte | Reset all settings to factory defaults (payload `0xff`). Verified live: after a modified config was applied, reset restored the factory DPI settings. |
 | `0x13` | read | - | Read DPI config. Response data: `[0]` = header `(currentLevel<<4) \| (nStages & 0xf)`, then nStages little-endian dwords = DPI stage indices. |
 | `0x30` | read | - | Get device info. Response data: bytes [4..7] = PSD ("M137"), [8..11] = unknown/reserved, [12] = charging status (0 = not charging, 1 = charging, 2 = full), [13] = battery % (clamped to 100), [14] = online flag. |
@@ -134,7 +134,7 @@ mouse does not have (e.g. RGB lighting).
 | Key remap / programmable buttons | `0x01`/`0x09` | YES (hardware) | **not implemented** - command layout known but untested |
 | Macros | `0x08` | YES (hardware) | **not implemented** - command layout known but untested |
 | Reset to factory | `0x0f` | YES | verified live - resets all settings to factory defaults |
-| Battery / status readout | `0x30` | YES (read-only) | battery UI hidden in official software |
+| Battery / status readout | `0x30` | YES (read-only) | shown in the official software as a segmented battery icon (not a percentage) |
 | DPI color indicator | `0x04` | likely NO | UI hidden (`ShowDpiColor=0`), no indicator documented in manual |
 | RGB lighting | `0x05` | NO | no RGB hardware; UI hidden (`ShowLED=0`) |
 | Debounce adjustment | `0x06` | probably NO | UI hidden; config value exists but feature not exposed |

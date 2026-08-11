@@ -219,17 +219,15 @@ class Device:
             struct.pack_into("<I", data, 2 + 4 * i, index)
         return self.command(CMD_SET_DPI, bytes(data)) is not None
 
-    def set_sleep(self, minutes: int) -> bool:
+    def set_sleep(self, minutes: int, wake_on_move: bool = True) -> bool:
         """cmd 0x07. Set the wireless sleep time (minutes).
 
-        The remaining bytes use the official software's values: wakeup=1,
-        light-off=0 (no RGB) and debounce=8 ms (from MS.ini Debounce=0x0209 ->
-        DebounceUI index 2). These are not exposed in the UI, so they are not
-        configurable here.
+        wake_on_move: whether the mouse wakes from movement (UI checkbox, 0/1).
+        Light-off and debounce keep the official software's values (0 / 8 ms).
         """
         if not 3 <= minutes <= 10:
             raise ValueError(f"Sleep time out of range (3..10 minutes): {minutes}")
-        data = bytes([minutes, 1, 0, 8])
+        data = bytes([minutes, 1 if wake_on_move else 0, 0, 8])
         return self.command(CMD_SET_WIRELESS, data) is not None
 
     def reset(self) -> bool:
@@ -329,6 +327,14 @@ _CHARGE_LABELS = {
     2: "full",
 }
 
+_BATTERY_BARS = 4
+
+
+def _battery_bar(percent: int) -> str:
+    percent = max(0, min(percent, 100))
+    filled = round(percent / 100 * _BATTERY_BARS)
+    return "\u2588" * filled + "\u2591" * (_BATTERY_BARS - filled)
+
 
 def cmd_get_info(args) -> int:
     with Device(pick_device(args)) as dev:
@@ -338,7 +344,7 @@ def cmd_get_info(args) -> int:
             return 1
         print(f"PSD:      {info['psd']}")
         print(f"Charge:   {_CHARGE_LABELS.get(info['charge'], info['charge'])}")
-        print(f"Battery:  {info['battery']}%")
+        print(f"Battery:  {_battery_bar(info['battery'])} {info['battery']}%")
         print(f"Online:   {info['online']}")
     return 0
 
@@ -386,7 +392,7 @@ def cmd_set_dpi(args) -> int:
 def cmd_set_sleep(args) -> int:
     with Device(pick_device(args)) as dev:
         try:
-            ok = dev.set_sleep(args.minutes)
+            ok = dev.set_sleep(args.minutes, wake_on_move=not args.no_wake_on_move)
         except ValueError as e:
             print(f"ERROR: {e}", file=sys.stderr)
             return 1
@@ -394,7 +400,8 @@ def cmd_set_sleep(args) -> int:
             print("ERROR: Failed to set sleep time (no response). Mouse asleep?",
                   file=sys.stderr)
             return 1
-        print(f"Sleep time set to {args.minutes} minutes.")
+        wake = "off" if args.no_wake_on_move else "on"
+        print(f"Sleep time set to {args.minutes} minutes (wake on move: {wake}).")
     return 0
 
 
@@ -531,6 +538,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_sleep = set_sub.add_parser("sleep", help="Set the wireless sleep time")
     p_sleep.add_argument("minutes", type=int,
                          help="Sleep time in minutes (3..10)")
+    p_sleep.add_argument("--no-wake-on-move", action="store_true",
+                         help="Disable waking from movement (default: enabled)")
 
     p_reset = sub.add_parser("reset", help="Reset all settings to factory defaults")
     p_reset.add_argument("-y", "--yes", action="store_true",
