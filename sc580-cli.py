@@ -172,15 +172,19 @@ class Device:
     # --- commands ---
 
     def get_device_info(self):
-        """cmd 0x30. Returns dict(psd, status, battery, online) or None."""
+        """cmd 0x30. Returns dict(psd, charge, battery, online) or None.
+
+        Response offsets (from response[0]): [4..7]=PSD, [12]=charging status,
+        [13]=battery %, [14]=online flag. Bytes [8..11] are unknown/reserved.
+        """
         response = self.command(CMD_GET_INFO)
         if response is None:
             return None
         return {
             "psd": bytes(response[4:8]).decode("latin1", "replace"),
-            "status": response[8],
-            "battery": response[9],
-            "online": response[10],
+            "charge": response[12],
+            "battery": response[13],
+            "online": response[14],
         }
 
     def get_dpi(self):
@@ -264,6 +268,15 @@ def event_devices_for_hidraw(hidraw: str) -> list[str]:
 # --- CLI ---
 
 
+def _interface_responds(dev: str) -> bool:
+    """Check whether a config interface answers a query (mouse awake and linked)."""
+    try:
+        with Device(dev) as device:
+            return device.command(CMD_GET_INFO, attempts=1, timeout=0.5) is not None
+    except RuntimeError:
+        return False
+
+
 def pick_device(args) -> str:
     if args.dev:
         return args.dev
@@ -274,6 +287,12 @@ def pick_device(args) -> str:
         sys.exit(1)
     if len(ifs) == 1:
         return ifs[0][0]
+    dongles = [d for d, kind in ifs if kind == "usb_dongle"]
+    others = [(d, kind) for d, kind in ifs if kind != "usb_dongle"]
+    if len(dongles) == 1 and others and not _interface_responds(dongles[0]):
+        print(f"NOTE: dongle {dongles[0]} is asleep (mouse on USB?) - using {others[0][0]}.",
+              file=sys.stderr)
+        return others[0][0]
     print("Multiple SC580 connections found:")
     for i, (dev, kind) in enumerate(ifs):
         print(f"  [{i}] {dev} ({kind})")
@@ -304,6 +323,13 @@ def cmd_list(_args) -> int:
     return 0
 
 
+_CHARGE_LABELS = {
+    0: "not charging",
+    1: "charging",
+    2: "full",
+}
+
+
 def cmd_get_info(args) -> int:
     with Device(pick_device(args)) as dev:
         info = dev.get_device_info()
@@ -311,7 +337,7 @@ def cmd_get_info(args) -> int:
             print("ERROR: No response (mouse asleep or not connected?)", file=sys.stderr)
             return 1
         print(f"PSD:      {info['psd']}")
-        print(f"Status:   {info['status']}")
+        print(f"Charge:   {_CHARGE_LABELS.get(info['charge'], info['charge'])}")
         print(f"Battery:  {info['battery']}%")
         print(f"Online:   {info['online']}")
     return 0

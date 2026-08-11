@@ -42,8 +42,10 @@ sc580 set sleep 3                             # sleep after 3 min
 sc580 monitor rate --window 3                 # live polling rate (Ctrl+C to stop)
 ```
 
-When several SC580 connections are present (e.g. dongle + USB), the CLI asks
-which device to use; you can also pass `--dev /dev/hidrawX` to pick one.
+When several SC580 connections are present (e.g. dongle + USB), the CLI probes the
+dongle: if it is asleep (which happens while the mouse is on USB), the USB
+interface is used automatically; otherwise you are asked which device to use.
+You can always force a device with `--dev /dev/hidrawX`.
 
 Notes:
 

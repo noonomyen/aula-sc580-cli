@@ -74,7 +74,7 @@ On success (`status == 0`) the payload echoes the sent data for write commands.
 | `0x07` | write | 4 bytes | Set wireless params: `[0]`=sleep time in minutes, `[1]`=wakeup mode, `[2]`=light-off-when-moving, `[3]`=debounce. Verified live: the device sleeps after the configured idle time and wakes on movement. |
 | `0x0f` | write | 1 byte | Reset all settings to factory defaults (payload `0xff`). Verified live: after a modified config was applied, reset restored the factory DPI settings. |
 | `0x13` | read | - | Read DPI config. Response data: `[0]` = header `(currentLevel<<4) \| (nStages & 0xf)`, then nStages little-endian dwords = DPI stage indices. |
-| `0x30` | read | - | Get device info. Response data: bytes [4..7] = PSD ("M137"), [8] = status, [9] = battery %, [10] = online flag. |
+| `0x30` | read | - | Get device info. Response data: bytes [4..7] = PSD ("M137"), [8..11] = unknown/reserved, [12] = charging status (0 = not charging, 1 = charging, 2 = full), [13] = battery % (clamped to 100), [14] = online flag. |
 
 ### SetDPI (cmd `0x03`) payload
 
@@ -97,14 +97,17 @@ Example - factory config with 6 stages (800/1600/2400/3200/6400/12000), current 
 
 ### Real device traces
 
-GetDeviceInfo while awake:
+GetDeviceInfo while awake (dongle, not charging):
 
 ```
 sent: 30 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 ...
 resp: 30 00 01 0b 4d 31 33 37 01 16 11 aa 00 48 01 00 00 ...
-      ^cmd ^ok  ^len=11    ^"M137"        ^batt=22%
+      ^cmd ^ok ^fl ^len=11    ^"M137"    ^^reserved ^chg ^batt=72% ^onl
+      [0]  [1] [2] [3]      [4..7]     [8..11]  [12] [13]      [14]
 checksum byte [31] = 0x03 = (0x4d+0x31+0x33+0x37+0x01+0x16+0x11+0xaa+0x00+0x48+0x01) & 0xFF
 ```
+
+With USB charging connected: `[12]`=0x01 (charging) or 0x02 (full), `[13]`=0x64 (100%).
 
 Read DPI config (cmd `0x13`) with factory settings:
 
